@@ -1,6 +1,7 @@
 //! Subsonic API compatible server.
 
 use std::io::{IsTerminal, Write};
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,6 +37,10 @@ struct Cli {
     /// Database file path
     #[arg(short, long, default_value = "suboxide.db")]
     database: PathBuf,
+
+    /// Server IP address
+    #[arg(long, default_value = "0.0.0.0")]
+    listen_address: IpAddr,
 
     /// Server port
     #[arg(short, long, default_value = "4040")]
@@ -779,6 +784,7 @@ const fn spinner_frame(count: u64) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
     use std::path::Path;
     use std::time::Duration;
 
@@ -791,6 +797,50 @@ mod tests {
         run_scan_command, spinner_frame,
     };
     use clap::Parser;
+
+    #[test]
+    fn server_address_and_port_parse_independently() {
+        for command in [None, Some("serve")] {
+            let parse = |options: &[&str]| {
+                Cli::try_parse_from(
+                    std::iter::once("suboxide")
+                        .chain(options.iter().copied())
+                        .chain(command),
+                )
+                .expect("valid server options")
+            };
+
+            let defaults = parse(&[]);
+            assert_eq!(defaults.listen_address, IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+            assert_eq!(defaults.port, 4040);
+
+            let address = parse(&["--listen-address", "127.0.0.1"]);
+            assert_eq!(address.listen_address, IpAddr::V4(Ipv4Addr::LOCALHOST));
+            assert_eq!(address.port, 4040);
+
+            let port = parse(&["--port", "4545"]);
+            assert_eq!(port.listen_address, IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+            assert_eq!(port.port, 4545);
+
+            let both = parse(&["--listen-address", "::1", "--port", "4545"]);
+            assert_eq!(both.listen_address, IpAddr::V6(Ipv6Addr::LOCALHOST));
+            assert_eq!(both.port, 4545);
+        }
+    }
+
+    #[test]
+    fn invalid_listen_address_has_a_clear_cli_error() {
+        for address in ["not-an-ip", "127.0.0.1:4040", "999.0.0.1"] {
+            let Err(error) = Cli::try_parse_from(["suboxide", "--listen-address", address]) else {
+                panic!("invalid address accepted: {address}");
+            };
+            assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
+            let message = error.to_string();
+            assert!(message.contains("--listen-address"), "{message}");
+            assert!(message.contains(address), "{message}");
+            assert!(message.contains("invalid IP address"), "{message}");
+        }
+    }
 
     #[test]
     fn progress_bar_fills_proportionally_and_clamps_overflow() {
@@ -920,6 +970,7 @@ fn load_lastfm_client(pool: &DbPool) -> Result<LastFmClient, LastFmError> {
 
 async fn run_server_command_or_exit(
     pool: DbPool,
+    listen_address: IpAddr,
     port: u16,
     auto_scan: bool,
     auto_scan_interval: u64,
@@ -943,6 +994,7 @@ async fn run_server_command_or_exit(
 
     if let Err(e) = run_server(ServerConfig {
         pool,
+        listen_address,
         port,
         auto_scan,
         auto_scan_interval,
@@ -1031,10 +1083,17 @@ async fn main() {
             auto_scan,
             auto_scan_interval,
         }) => {
-            run_server_command_or_exit(pool, cli.port, auto_scan, auto_scan_interval).await;
+            run_server_command_or_exit(
+                pool,
+                cli.listen_address,
+                cli.port,
+                auto_scan,
+                auto_scan_interval,
+            )
+            .await;
         }
         None => {
-            run_server_command_or_exit(pool, cli.port, false, 300).await;
+            run_server_command_or_exit(pool, cli.listen_address, cli.port, false, 300).await;
         }
     }
 }
@@ -1042,6 +1101,7 @@ async fn main() {
 /// Server configuration.
 struct ServerConfig {
     pool: DbPool,
+    listen_address: IpAddr,
     port: u16,
     auto_scan: bool,
     auto_scan_interval: u64,
@@ -1107,8 +1167,8 @@ async fn run_server(config: ServerConfig) -> Result<(), ServerError> {
         None
     };
 
-    let addr = format!("0.0.0.0:{port}");
-    let listener = tokio::net::TcpListener::bind(&addr)
+    let addr = SocketAddr::new(config.listen_address, port);
+    let listener = tokio::net::TcpListener::bind(addr)
         .await
         .map_err(ServerError::Bind)?;
 

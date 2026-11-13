@@ -59,6 +59,7 @@ If you use flakes, import this repo's module and enable `services.suboxide`:
             openFirewall = true;
 
             # Optional tuning
+            listenAddress = "0.0.0.0";
             port = 4040;
             autoScan = true;
             autoScanInterval = 300;
@@ -94,6 +95,18 @@ LASTFM_API_SECRET=your_api_secret
 
 Note: cover art is stored under `services.suboxide.dataDir + "/covers"`.
 
+For a local nginx reverse proxy, bind Suboxide to loopback:
+
+```nix
+services.suboxide = {
+  enable = true;
+  listenAddress = "127.0.0.1";
+  port = 4040;
+};
+```
+
+Configure nginx's upstream as `http://127.0.0.1:4040`.
+
 ## Quick Start
 
 ```bash
@@ -110,7 +123,8 @@ Note: cover art is stored under `services.suboxide.dataDir + "/covers"`.
 ./suboxide serve
 ```
 
-The server will start on `http://localhost:4040` by default.
+The server listens on all IPv4 interfaces (`0.0.0.0:4040`) by default.
+To listen only on loopback, use `./suboxide --listen-address 127.0.0.1 serve`.
 
 ## Configuration
 
@@ -129,9 +143,14 @@ Commands:
 
 Options:
   -d, --database <FILE>  Database file path [default: suboxide.db]
+      --listen-address <LISTEN_ADDRESS>
+                        Server IP address [default: 0.0.0.0]
   -p, --port <PORT>      Server port [default: 4040]
   -h, --help             Print help
 ```
+
+The listen address and port are independent. `--listen-address` accepts an
+IPv4 or IPv6 address without a port, for example `127.0.0.1` or `::1`.
 
 ### Last.fm Integration
 

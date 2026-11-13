@@ -35,6 +35,8 @@
       cliCommand
       "--database"
       (toString cfg.databasePath)
+      "--listen-address"
+      cfg.listenAddress
       "--port"
       (toString cfg.port)
       "serve"
@@ -79,6 +81,13 @@ in {
       default = "/var/lib/suboxide/suboxide.db";
       example = "/var/lib/suboxide/suboxide.db";
       description = "SQLite database path passed via --database.";
+    };
+
+    listenAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "0.0.0.0";
+      example = "127.0.0.1";
+      description = "IP address that Suboxide listens on, independently of the port.";
     };
 
     port = lib.mkOption {
