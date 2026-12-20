@@ -81,3 +81,51 @@ suboxide must automatically reflect changes in the music library.
 - WHEN the library changes
 - THEN processing is triggered by filesystem notifications rather than
   periodic polling
+
+## REQ-006: Last.fm connection from clients
+
+Listeners must be able to manage their own Last.fm connection from a
+compatible client through a discoverable OpenSubsonic extension.
+
+### Scenario: Discover support
+
+- WHEN a client queries the server's supported OpenSubsonic extensions
+
+- THEN it can discover support for managing the listener's Last.fm
+  connection
+
+### Scenario: Inspect connection
+
+- WHEN a listener checks their Last.fm connection from the client
+- THEN the client can show whether their account is linked
+
+### Scenario: Link an account
+
+- GIVEN Last.fm integration is configured on the server
+
+- WHEN a listener initiates linking from the client and authorizes
+  access to their Last.fm account
+
+- THEN their Last.fm account is linked to their suboxide user
+
+- AND subsequent scrobbles use that Last.fm account
+
+### Scenario: Unlink an account
+
+- GIVEN a listener has a linked Last.fm account
+- WHEN they unlink it from the client
+- THEN their connection is removed
+- AND subsequent scrobbles are no longer sent to that Last.fm account
+
+### Scenario: Keep connections personal
+
+- GIVEN another user has a linked Last.fm account
+- WHEN a listener manages their own connection from the client
+- THEN the other user's connection remains unchanged
+
+### Scenario: Unavailable integration
+
+- GIVEN Last.fm integration is not configured on the server
+- WHEN a listener attempts to link their account from the client
+- THEN the client can show that integration is unavailable
+- AND no successful connection is reported

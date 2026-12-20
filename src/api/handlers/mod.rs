@@ -3,6 +3,7 @@
 pub mod annotation;
 pub mod bookmarks;
 pub mod browsing;
+pub mod lastfm;
 pub mod media;
 pub mod playlists;
 pub mod playqueue;
@@ -12,6 +13,9 @@ pub mod scanning;
 pub mod system;
 pub mod users;
 mod util;
+
+#[doc(inline)]
+pub use lastfm::{complete_lastfm_link, get_lastfm_status, start_lastfm_link, unlink_lastfm};
 
 // Annotation handlers
 #[doc(inline)]

@@ -29,6 +29,7 @@ enum LastFmClientInner {
 #[derive(Debug)]
 struct Inner {
     client: Client,
+    api_url: String,
     api_key: String,
     api_secret: String,
 }
@@ -57,6 +58,10 @@ impl LastFmClient {
     /// Create a new Last.fm client.
     ///
     pub fn new(api_key: String, api_secret: String) -> Result<Self> {
+        Self::with_api_url(api_key, api_secret, LASTFM_API_URL)
+    }
+
+    pub(crate) fn with_api_url(api_key: String, api_secret: String, api_url: &str) -> Result<Self> {
         if api_key.is_empty() || api_secret.is_empty() {
             return Ok(Self {
                 inner: LastFmClientInner::Disabled,
@@ -72,6 +77,7 @@ impl LastFmClient {
         Ok(Self {
             inner: LastFmClientInner::Live(Arc::new(Inner {
                 client,
+                api_url: api_url.to_string(),
                 api_key,
                 api_secret,
             })),
@@ -153,6 +159,30 @@ impl LastFmClient {
         Ok(params)
     }
 
+    /// Get a token for browser-based Last.fm account authorization.
+    pub async fn get_token(&self) -> Result<String> {
+        #[derive(Deserialize)]
+        struct TokenResponse {
+            token: String,
+        }
+
+        let params = self.build_params("auth.getToken", None, BTreeMap::new())?;
+        let inner = self.inner()?;
+        let response = inner
+            .client
+            .get(&inner.api_url)
+            .query(&params)
+            .send()
+            .await?;
+        let status = response.status();
+        let body = response.text().await?;
+        check_lfm_error(status, &body)?;
+
+        let parsed: TokenResponse = serde_json::from_str(&body)
+            .map_err(|error| LastFmError::InvalidResponse(format!("Failed to parse: {error}")))?;
+        Ok(parsed.token)
+    }
+
     /// Get a Last.fm session from a token.
     ///
     /// # Errors
@@ -173,7 +203,7 @@ impl LastFmClient {
         let response = self
             .inner()?
             .client
-            .get(LASTFM_API_URL)
+            .get(&self.inner()?.api_url)
             .query(&params)
             .send()
             .await?;
@@ -227,7 +257,7 @@ impl LastFmClient {
         let response = self
             .inner()?
             .client
-            .post(LASTFM_API_URL)
+            .post(&self.inner()?.api_url)
             .form(&params)
             .send()
             .await?;
@@ -268,7 +298,7 @@ impl LastFmClient {
         let response = self
             .inner()?
             .client
-            .post(LASTFM_API_URL)
+            .post(&self.inner()?.api_url)
             .form(&params)
             .send()
             .await?;
@@ -304,7 +334,7 @@ impl LastFmClient {
         let response = self
             .inner()?
             .client
-            .get(LASTFM_API_URL)
+            .get(&self.inner()?.api_url)
             .query(&params)
             .send()
             .await?;

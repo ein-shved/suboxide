@@ -207,3 +207,21 @@ pub struct UsersResponse {
     #[serde(rename = "user", skip_serializing_if = "Vec::is_empty")]
     pub users: Vec<UserResponse>,
 }
+
+/// Last.fm integration availability and the authenticated user's connection.
+#[derive(Debug, Serialize)]
+pub struct LastFmStatusResponse {
+    #[serde(rename = "@configured")]
+    pub configured: bool,
+    #[serde(rename = "@linked")]
+    pub linked: bool,
+}
+
+/// Authorization data returned by `startLastFmLink`.
+#[derive(Debug, Serialize)]
+pub struct LastFmLinkResponse {
+    #[serde(rename = "@token")]
+    pub token: String,
+    #[serde(rename = "@authorizationUrl")]
+    pub authorization_url: String,
+}

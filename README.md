@@ -168,6 +168,34 @@ Then, link a user account to Last.fm:
 ./suboxide lastfm link --username your_username
 ```
 
+#### Last.fm account linking
+
+Clients can manage their own connection using the custom
+`lastFmAccountLinking` extension, version 1, advertised by
+`getOpenSubsonicExtensions`.
+
+All methods use normal Subsonic authentication and common parameters.
+They support GET and form POST at `/rest/<method>[.view]`, with XML by
+default or JSON when `f=json`.
+
+1. Call `getLastFmStatus`: `lastFmStatus.configured` reports server
+   integration availability; `lastFmStatus.linked` reports your connection.
+
+2. Call `startLastFmLink`: `lastFmLink` contains `token` and
+   `authorizationUrl`; open the URL and authorize access on Last.fm.
+
+3. Call `completeLastFmLink` with that `token` after approval; an empty
+   successful response confirms linking, and subsequent scrobbles use it.
+
+4. Call `unlinkLastFm` to disconnect; it returns an empty success.
+
+Payload fields are JSON properties or attributes of the corresponding
+XML element. Operations always affect the authenticated user's connection.
+
+Discovery, status, and unlinking work when integration is unconfigured.
+Starting/completing a link then returns Subsonic error 0; Last.fm failures
+also return error 0. Completing without a token returns error 10.
+
 ### Environment Variables
 
 - `RUST_LOG` - Set log level (e.g., `suboxide=debug,tower_http=debug`)
@@ -176,11 +204,12 @@ Then, link a user account to Last.fm:
 
 ## API Endpoints
 
-### Implemented (72 endpoints)
+### Implemented (76 endpoints)
 
 | Category | Endpoints |
 |----------|-----------|
 | **System** | `ping`, `getLicense`, `getOpenSubsonicExtensions`, `tokenInfo` |
+| **Last.fm** | See [account linking](#lastfm-account-linking) |
 | **Browsing** | `getMusicFolders`, `getIndexes`, `getMusicDirectory`, `getArtists`, `getArtist`, `getAlbum`, `getSong`, `getAlbumList`, `getAlbumList2`, `getGenres`, `getArtistInfo`, `getArtistInfo2`, `getAlbumInfo`, `getAlbumInfo2`, `getSimilarSongs`, `getSimilarSongs2`, `getTopSongs`, `getRandomSongs`, `getSongsByGenre`, `search`, `search2`, `search3`, `getLyrics`, `getLyricsBySongId` |
 | **Playlists** | `getPlaylists`, `getPlaylist`, `createPlaylist`, `updatePlaylist`, `deletePlaylist` |
 | **Media Retrieval** | `stream`, `download`, `getCoverArt`, `getAvatar` |
@@ -199,6 +228,7 @@ The server advertises the following extensions from `getOpenSubsonicExtensions`:
 - `apiKeyAuthentication`
 - `formPost`
 - `indexBasedQueue`
+- `lastFmAccountLinking` (custom, version 1)
 - `playbackReport`
 - `remoteControl`
 - `songLyrics`

@@ -21,7 +21,7 @@ use crate::models::music::{
     SimilarSongs2Response, SimilarSongsResponse, SongsByGenreResponse, Starred2Response,
     StarredResponse, TokenInfoResponse, TopSongsResponse,
 };
-use crate::models::user::{UserResponse, UsersResponse};
+use crate::models::user::{LastFmLinkResponse, LastFmStatusResponse, UserResponse, UsersResponse};
 use crate::scanner::ScanPhase;
 
 /// The current Subsonic API version we're compatible with.
@@ -111,6 +111,7 @@ pub fn supported_extensions() -> Vec<OpenSubsonicExtension> {
         OpenSubsonicExtension::new("apiKeyAuthentication", &[1]),
         OpenSubsonicExtension::new("formPost", &[1]),
         OpenSubsonicExtension::new("indexBasedQueue", &[1]),
+        OpenSubsonicExtension::new("lastFmAccountLinking", &[1]),
         OpenSubsonicExtension::new("playbackReport", &[1]),
         OpenSubsonicExtension::new("remoteControl", &[1]),
         OpenSubsonicExtension::new("songLyrics", &[1, 2]),
@@ -302,6 +303,20 @@ mod xml {
         pub struct OpenSubsonicExtensionsResponse {
             #[serde(rename = "openSubsonicExtensions")]
             pub extensions: OpenSubsonicExtensionsXml
+        }
+    }
+
+    xml_response! {
+        pub struct LastFmStatusEnvelope {
+            #[serde(rename = "lastFmStatus")]
+            pub lastfm_status: super::LastFmStatusResponse
+        }
+    }
+
+    xml_response! {
+        pub struct LastFmLinkEnvelope {
+            #[serde(rename = "lastFmLink")]
+            pub link: super::LastFmLinkResponse
         }
     }
 
@@ -745,6 +760,8 @@ enum ResponseKind {
     License,
     Error { code: u32, message: String },
     OpenSubsonicExtensions(Vec<OpenSubsonicExtension>),
+    LastFmStatus(LastFmStatusResponse),
+    LastFmLink(LastFmLinkResponse),
     MusicFolders(Vec<MusicFolderResponse>),
     Indexes(IndexesResponse),
     Artists(ArtistsID3Response),
@@ -841,6 +858,8 @@ impl SubsonicResponse {
         OpenSubsonicExtensions
     );
     response_constructor!(music_folders, Vec<MusicFolderResponse>, MusicFolders);
+    response_constructor!(lastfm_status, LastFmStatusResponse, LastFmStatus);
+    response_constructor!(lastfm_link, LastFmLinkResponse, LastFmLink);
     response_constructor!(indexes, IndexesResponse, Indexes);
     response_constructor!(artists, ArtistsID3Response, Artists);
     response_constructor!(album, AlbumWithSongsID3Response, Album);
@@ -921,6 +940,12 @@ impl SubsonicResponse {
                         extensions: xml_extensions,
                     },
                 ))
+            }
+            ResponseKind::LastFmStatus(status) => {
+                quick_xml::se::to_string(&xml::LastFmStatusEnvelope::new(status))
+            }
+            ResponseKind::LastFmLink(link) => {
+                quick_xml::se::to_string(&xml::LastFmLinkEnvelope::new(link))
             }
             ResponseKind::MusicFolders(folders) => {
                 quick_xml::se::to_string(&xml::MusicFoldersResponse::new(folders))
@@ -1081,6 +1106,8 @@ impl SubsonicResponse {
             ResponseKind::OpenSubsonicExtensions(extensions) => {
                 json_named("openSubsonicExtensions", extensions)
             }
+            ResponseKind::LastFmStatus(status) => json_named("lastFmStatus", status),
+            ResponseKind::LastFmLink(link) => json_named("lastFmLink", link),
             ResponseKind::MusicFolders(folders) => {
                 json_named("musicFolders", json::MusicFolders { folders })
             }
@@ -1287,6 +1314,7 @@ mod tests {
                 "apiKeyAuthentication",
                 "formPost",
                 "indexBasedQueue",
+                "lastFmAccountLinking",
                 "playbackReport",
                 "remoteControl",
                 "songLyrics",

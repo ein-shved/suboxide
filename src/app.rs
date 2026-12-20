@@ -176,6 +176,7 @@ pub fn create_router(state: AppState, cors_config: &CorsConfig) -> Router {
 fn rest_routes() -> Router<AppState> {
     Router::new()
         .merge(system_routes())
+        .merge(lastfm_routes())
         .merge(browsing_routes())
         .merge(annotation_routes())
         .merge(bookmark_routes())
@@ -197,6 +198,14 @@ fn system_routes() -> Router<AppState> {
             handlers::get_open_subsonic_extensions,
         )
         .subsonic_route("/tokenInfo", handlers::token_info)
+}
+
+fn lastfm_routes() -> Router<AppState> {
+    Router::new()
+        .subsonic_route("/getLastFmStatus", handlers::get_lastfm_status)
+        .subsonic_route("/startLastFmLink", handlers::start_lastfm_link)
+        .subsonic_route("/completeLastFmLink", handlers::complete_lastfm_link)
+        .subsonic_route("/unlinkLastFm", handlers::unlink_lastfm)
 }
 
 fn browsing_routes() -> Router<AppState> {

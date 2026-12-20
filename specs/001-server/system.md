@@ -315,3 +315,41 @@ Future design notes for [REQ-004](requirements.md#req-004-flaccue-listening):
    original bulk frames.
 2. If hybrid processing is too costly or complex, reconsider pre-extracted
    standalone disk copies. These notes require future design decisions.
+
+## Extension: Last.fm account linking
+
+For [REQ-006](requirements.md#req-006-lastfm-connection-from-clients),
+`getOpenSubsonicExtensions` advertises `lastFmAccountLinking`, version 1.
+
+All operations use the authenticated user's account and standard
+Subsonic parameters, GET/POST `/rest/<method>[.view]` routes, and
+XML/JSON `subsonic-response` envelopes.
+
+| Method | Extra parameters | Success payload |
+| --- | --- | --- |
+| `getLastFmStatus` | None | `lastFmStatus` |
+| `startLastFmLink` | None | `lastFmLink` |
+| `completeLastFmLink` | Required `token` string | Empty success |
+| `unlinkLastFm` | None | Empty success |
+
+### Payloads
+
+Fields are JSON properties and XML attributes on the named element.
+
+- `lastFmStatus`: `configured` and `linked`, both booleans.
+  `configured` indicates server integration availability; `linked`
+  indicates whether the caller has a linked account.
+
+- `lastFmLink`: `token` and `authorizationUrl`, both strings.
+  The client opens the URL for Last.fm approval, then submits the
+  returned token to `completeLastFmLink` after approval.
+
+### Errors and availability
+
+Discovery and status remain available when `configured` is false;
+starting or completing a link then returns Subsonic error 0.
+Unlinking remains available independently of `configured`.
+
+`completeLastFmLink` returns error 10 for a missing token.
+Last.fm authorization failures and unavailable Last.fm service return
+error 0 using the standard error envelope.

@@ -159,6 +159,10 @@ pub(in crate::api) struct StarredItems {
 }
 
 impl MusicLibrary {
+    pub(in crate::api) const fn lastfm(&self) -> &LastFmClient {
+        &self.lastfm_client
+    }
+
     /// Create a new music library with a shared HTTP client.
     #[must_use]
     pub fn new(pool: DbPool, lastfm_client: LastFmClient) -> Self {
