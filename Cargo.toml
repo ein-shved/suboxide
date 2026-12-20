@@ -51,6 +51,9 @@ mimalloc = { version = "0.1", default-features = false }
 image = "0.25.10"
 zip = { version = "8.6.0", default-features = false }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+notify = { version = "9", default-features = false }
+
 [profile.release]
 lto = true
 panic = "abort"

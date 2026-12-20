@@ -24,8 +24,7 @@ quick orientation to the implementation serving
   Each directory update discovers and reconciles direct tracks through
   music repositories; child directories own their own tracks. Recursive
   root scans apply that boundary throughout the tree and discover audio
-  beneath trackless or image-only directories. Existing periodic scans
-  visit enabled roots. These flows serve
+  beneath trackless or image-only directories. These flows serve
   [REQ-002](requirements.md#req-002-partial-library-updates); see
   [directory discovery](#subsystem-directory-ownership-and-discovery).
 - Browsing APIs and music repositories resolve public root filters by
@@ -40,6 +39,15 @@ quick orientation to the implementation serving
   folders and roots. Identity, metadata, artwork, and reconciliation serve
   [REQ-003](requirements.md#req-003-shared-album-integrity); see
   [album behavior](#subsystem-existing-album-behavior).
+
+## Subsystem: Automatic library updates
+
+For [REQ-005](requirements.md#req-005-automatic-library-updates),
+`AutoScanner` uses `notify::INotifyWatcher` for recursive Linux events,
+triggering incremental `Scanner` scans of all enabled roots under its guard.
+
+Enabled music roots are watched from startup; other platforms retain
+interval-based scans.
 
 ## Subsystem: Directory ownership and discovery
 
@@ -80,8 +88,7 @@ quick orientation to the implementation serving
   Directory symlinks are not traversed. These scans do not load the root's
   entire song set. Traversal includes trackless
   and image-only directories, so newly added audio below them is discovered
-  on a subsequent recursive pass. Existing periodic incremental scans use
-  this same enabled-root route; automatic change tracking remains deferred.
+  on a subsequent recursive pass.
 - Absence reconciliation for
   [REQ-002](requirements.md#req-002-partial-library-updates) uses complete,
   successful direct directory listings. Discovered audio paths and CUE

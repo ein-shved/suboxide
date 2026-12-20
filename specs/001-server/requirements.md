@@ -60,3 +60,24 @@ Listeners must be able to select and listen to individual tracks of a FLAC album
 - WHEN a listener opens an indexed FLAC album with an external CUE sheet
 - THEN the album shows its individual tracks
 - AND selecting a track plays that track with approximate start and end points
+
+## REQ-005: Automatic library updates
+
+suboxide must automatically reflect changes in the music library.
+
+### Scenario: Reflect library changes
+
+- WHEN files or directories in enabled music folders are added,
+  changed, removed or moved
+- THEN the library reflects those changes without a manual scan
+- AND metadata, CUE tracks, artwork and lyrics retain their existing
+  behavior
+- AND unaffected library parts retain the partial-update guarantees of
+  [REQ-002](#req-002-partial-library-updates)
+
+### Scenario: React to changes
+
+- GIVEN automatic updates are enabled on Linux
+- WHEN the library changes
+- THEN processing is triggered by filesystem notifications rather than
+  periodic polling

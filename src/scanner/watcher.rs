@@ -63,20 +63,116 @@ impl AutoScanner {
         let scan_state = self.scan_state;
 
         tokio::spawn(async move {
-            Self::run_scan_loop(pool, cover_art_dir, interval, scan_state, shutdown_rx).await;
+            let wait_for_change = match Self::wait_for_change(&pool, &cover_art_dir, interval) {
+                Ok(watched) => watched,
+                Err(error) => {
+                    tracing::error!(%error, "native library watch initialization failed");
+                    return;
+                }
+            };
+            Self::run_scan_loop(
+                pool,
+                cover_art_dir,
+                interval,
+                scan_state,
+                wait_for_change,
+                shutdown_rx,
+            )
+            .await;
         });
 
         AutoScanHandle { shutdown_tx }
     }
 
+    #[cfg(target_os = "linux")]
+    fn wait_for_change(
+        pool: &DbPool,
+        cover_art_dir: &std::path::Path,
+        _interval: Duration,
+    ) -> Result<impl FnMut() -> tokio::sync::futures::OwnedNotified + Send + use<>, ScanError> {
+        use std::sync::Arc;
+
+        use diesel::RunQueryDsl;
+        use notify::{Config, EventKindMask, RecursiveMode, Watcher};
+        use tokio::sync::Notify;
+
+        #[derive(diesel::QueryableByName)]
+        struct DatabasePath {
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            file: String,
+        }
+        let mut connection = pool.get().map_err(crate::db::MusicRepoError::from)?;
+        let database =
+            diesel::sql_query("SELECT file FROM pragma_database_list WHERE name = 'main'")
+                .get_result::<DatabasePath>(&mut connection)?
+                .file;
+        drop(connection);
+        let ignored: Vec<PathBuf> = ["", "-wal", "-shm", "-journal"]
+            .iter()
+            .map(|suffix| PathBuf::from(format!("{database}{suffix}")))
+            .collect();
+        let covers = std::path::absolute(cover_art_dir)?;
+        let signal = Arc::new(Notify::new());
+        let sender = Arc::clone(&signal);
+        let mut watcher = notify::INotifyWatcher::new(
+            move |event: notify::Result<notify::Event>| match event {
+                Ok(event)
+                    if event
+                        .paths
+                        .iter()
+                        .any(|path| !path.starts_with(&covers) && !ignored.contains(path)) =>
+                {
+                    sender.notify_one();
+                }
+                Err(error) => tracing::error!(%error, "native library watch failed"),
+                Ok(_) => {}
+            },
+            Config::default()
+                .with_follow_symlinks(false)
+                .with_event_kinds(EventKindMask::CORE),
+        )
+        .map_err(std::io::Error::other)?;
+        for folder in crate::db::MusicFolderRepository::new(pool.clone()).find_enabled()? {
+            watcher
+                .watch(std::path::Path::new(&folder.path), RecursiveMode::Recursive)
+                .map_err(std::io::Error::other)?;
+        }
+        Ok(move || {
+            let _watcher = &watcher;
+            Arc::clone(&signal).notified_owned()
+        })
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "Platform implementations share a fallible interface."
+    )]
+    fn wait_for_change(
+        _pool: &DbPool,
+        _covers: &std::path::Path,
+        interval: Duration,
+    ) -> Result<impl FnMut() -> tokio::time::Sleep + Send + use<>, ScanError> {
+        Ok(Self::timer_wait(interval))
+    }
+
+    #[cfg(any(not(target_os = "linux"), test))]
+    fn timer_wait(interval: Duration) -> impl FnMut() -> tokio::time::Sleep + Send {
+        move || tokio::time::sleep(interval)
+    }
+
     /// Run the scan loop.
-    async fn run_scan_loop(
+    async fn run_scan_loop<Wait, Next>(
         pool: DbPool,
         cover_art_dir: PathBuf,
         interval: Duration,
         scan_state: ScanStateHandle,
+        mut wait_for_change: Wait,
         mut shutdown_rx: watch::Receiver<bool>,
-    ) {
+    ) where
+        Wait: FnMut() -> Next + Send,
+        Next: Future<Output = ()> + Send,
+    {
         tracing::event!(
             name: "scan.auto.started",
             tracing::Level::INFO,
@@ -87,7 +183,7 @@ impl AutoScanner {
         loop {
             // Wait for the interval or shutdown signal
             tokio::select! {
-                () = tokio::time::sleep(interval) => {
+                () = wait_for_change() => {
                     // Time to scan
                 }
                 _ = shutdown_rx.changed() => {
@@ -193,3 +289,7 @@ impl AutoScanHandle {
         let _ = self.shutdown_tx.send(true);
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[path = "watcher_tests.rs"]
+mod tests;
